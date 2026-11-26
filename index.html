@@ -602,7 +602,10 @@ const hourRange = (a,b)=>Array.from({length:b-a+1},(_,i)=>String(a+i).padStart(2
 const HOURS_BY = { us: hourRange(8,18), ae: hourRange(8,22), cn: hourRange(8,22) };
 function hoursOf(k){ return HOURS_BY[k] || hourRange(8,18); }
 /* Fixed events on the trip calendar. They are shown on the affected slots but never block a booking. */
-const FIXED = { us: [ { d:'2026-10-21', hours:['09:00','10:00'], t:'XP breakfast', s:'09:00 to 11:00, XP New York office, hosted with Headline', status:'breakfast' } ], ae:[], cn:[] };
+const FIXED = {
+  us: [ { d:'2026-10-21', hours:['09:00','10:00'], t:'XP breakfast', s:'09:00 to 11:00, XP New York office, hosted with Headline', status:'breakfast' } ],
+  ae: [ { d:'2026-12-01', hours:['20:00','21:00'], t:'Dinner', s:'20:00 to 22:00, Dubai Opera', status:'dinner' } ],
+  cn: [] };
 const BREAKFAST = FIXED.us[0];
 function atBreakfast(r){ return r.s==='breakfast' || !!r.xb; }
 function fixedOf(k,d,h){ return (FIXED[k]||[]).find(f=>f.d===d && f.hours.includes(h)); }
@@ -2174,7 +2177,7 @@ function renderCal(k){
   const extraHours = [...new Set(fromCards.map(o=>o.hh).filter(h=>!HOURS.includes(h)))].sort();
   const fixedAll = (FIXED[k]||[]).filter(f=>days.some(d=>d.iso===f.d));
   let h = '<div class="calhead"><span class="cnt">'+(n? n+' meeting'+(n>1?'s':'')+' scheduled' : 'No meetings scheduled yet')+(fromCards.length ? ', '+fromCards.length+' from the cards' : '')+'. Click a slot to book an investor; meetings with a date in a name\'s card appear here too.</span>'
-    + fixedAll.map(f=>'<span class="fxleg"><i></i>'+esc(f.t)+', '+esc(new Date(f.d+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}))+', '+esc(f.s.split(',')[0])+'. No meeting slots during the breakfast.</span>').join('')
+    + fixedAll.map(f=>'<span class="fxleg"><i></i>'+esc(f.t)+', '+esc(new Date(f.d+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}))+', '+esc(f.s.split(',')[0])+'. No meeting slots during the '+esc(f.status)+'.</span>').join('')
     + '</div>';
   h += '<div class="calscroll"><div class="cal" style="grid-template-columns:56px repeat('+days.length+',minmax(168px,1fr));min-width:'+(56+days.length*176)+'px">';
   h += '<div></div>' + days.map(d=>'<div class="dh"><div class="d1">'+d.wd+' '+d.lab+'</div>'
@@ -2203,14 +2206,14 @@ function renderCal(k){
       if (fx){
         /* one amber block spanning the hours of the fixed event, with a bookable sub-slot per hour */
         const parts = fx.s.split(',');
-        const guests = rowsOf(k).filter(x=>atBreakfast(rec(x.i))).sort((a,b)=>a.o.localeCompare(b.o));
+        const guests = fx.status==='breakfast' ? rowsOf(k).filter(x=>atBreakfast(rec(x.i))).sort((a,b)=>a.o.localeCompare(b.o)) : null;
         const legacy = fx.hours.map(x=>mtgOf(k,d.iso,x)).filter(Boolean);   /* bookings made before the slots were closed */
         h += '<div class="slot fixed" style="grid-row:span '+fx.hours.length+'" title="'+esc(fx.s)+'">'
           + '<div class="fxh"><b>'+esc(fx.t)+'</b><span>'+esc(parts[0])+'</span></div>'
           + (parts.length>1 ? '<div class="fxd">'+esc(parts.slice(1).join(',').trim())+'</div>' : '')
-          + '<div class="fxg"><span class="fxgl">'+(guests.length ? guests.length+' confirmed' : 'No confirmations yet')+'</span>'
+          + (guests ? '<div class="fxg"><span class="fxgl">'+(guests.length ? guests.length+' confirmed' : 'No confirmations yet')+'</span>'
           + guests.map(x=>'<button type="button" class="fxn mopen" data-id="'+esc(x.i)+'">'+esc(x.o)+'</button>').join('')
-          + '</div>'
+          + '</div>' : '')
           + legacy.map(m=>'<div class="fxs"><span class="fxt">'+m.h+'</span>'+cell(d, m.h, m, fx.t)+'</div>').join('')
           + '</div>';
       } else {
